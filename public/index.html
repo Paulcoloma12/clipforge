@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClipForge — AI viral clip cutter</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd500'/%3E%3Cpath d='M13 8l10 8-10 8V8z' fill='%230b0c10'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ffd500" /><path d="M13 8l10 8-10 8V8z" fill="#0b0c10" /></svg>
+        <div>
+          <h1>ClipForge</h1>
+          <p>Groq finds the viral moment · ffmpeg cuts, captions and styles it</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="status-pill" id="statusPill" title="System status">
+          <span class="dot" id="statusDot"></span><span id="statusText">checking…</span>
+        </div>
+        <button class="icon-btn" id="settingsBtn" aria-expanded="false" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <section class="settings-panel" id="settingsPanel" hidden>
+      <div class="field">
+        <label for="apiKey">Groq API key</label>
+        <input id="apiKey" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
+        <p class="hint">Stored in this browser only and sent with your analysis requests. Free keys at <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a>.</p>
+      </div>
+      <div class="field">
+        <label for="analyzeModel">Analysis model</label>
+        <select id="analyzeModel">
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (recommended)</option>
+          <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (faster)</option>
+          <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b</option>
+        </select>
+        <p class="hint">Any Groq chat model that supports JSON output.</p>
+      </div>
+      <div class="field">
+        <label for="transcribeModel">Transcription model</label>
+        <select id="transcribeModel">
+          <option value="whisper-large-v3-turbo">whisper-large-v3-turbo (fast)</option>
+          <option value="whisper-large-v3">whisper-large-v3 (most accurate)</option>
+        </select>
+      </div>
+    </section>
+
+    <main class="layout">
+      <div class="col-main">
+        <section class="card" id="sourceCard">
+          <div class="card-head">
+            <h2>1 · Source video</h2>
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-tab="link" role="tab">Link</button>
+              <button class="tab" data-tab="file" role="tab">Upload</button>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="link">
+            <div class="row">
+              <input id="urlInput" type="url" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" />
+              <button class="btn primary" id="fetchBtn">Load video</button>
+            </div>
+            <p class="hint">YouTube, Shorts, Twitch clips, podcasts — anything yt-dlp supports (up to 1080p).</p>
+          </div>
+
+          <div class="tab-panel" data-panel="file" hidden>
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept="video/*" hidden />
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <strong>Drop a video here</strong>
+              <span>or click to browse · mp4, mov, mkv, webm</span>
+            </div>
+          </div>
+
+          <div class="progress" id="sourceProgress" hidden>
+            <div class="progress-row"><span class="spinner"></span><span id="sourceProgressText">Working…</span><b id="sourceProgressPct"></b></div>
+            <div class="bar"><i id="sourceProgressBar"></i></div>
+          </div>
+        </section>
+
+        <section class="card" id="previewCard" hidden>
+          <div class="card-head">
+            <h2 id="sourceTitle">Preview</h2>
+            <button class="link-btn" id="resetBtn">Start over</button>
+          </div>
+          <div class="preview-wrap">
+            <video id="sourceVideo" controls playsinline preload="metadata"></video>
+          </div>
+          <div class="chips" id="sourceMeta"></div>
+        </section>
+
+        <section class="card" id="analyzeCard" hidden>
+          <div class="card-head">
+            <h2>2 · Find the viral moments</h2>
+          </div>
+          <div class="grid-4">
+            <div class="field">
+              <label for="clipCount">Clips to find</label>
+              <select id="clipCount">
+                <option>3</option><option selected>5</option><option>8</option><option>10</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="minSeconds">Min length</label>
+              <select id="minSeconds">
+                <option value="8">8s</option>
+                <option value="15" selected>15s</option>
+                <option value="20">20s</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="maxSeconds">Max length</label>
+              <select id="maxSeconds">
+                <option value="30">30s</option>
+                <option value="60" selected>60s</option>
+                <option value="90">90s</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="language">Language</label>
+              <select id="language">
+                <option value="">Auto-detect</option>
+                <option value="en">English</option>
+                <option value="es">Spanish</option>
+                <option value="pt">Portuguese</option>
+                <option value="fr">French</option>
+                <option value="de">German</option>
+                <option value="hi">Hindi</option>
+                <option value="id">Indonesian</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="focus">What should it look for? (optional)</label>
+            <input id="focus" type="text" placeholder="e.g. the funniest reaction, or the pricing argument" />
+          </div>
+          <div class="row end">
+            <button class="btn primary" id="analyzeBtn">Analyze with Groq</button>
+          </div>
+          <div class="progress" id="analyzeProgress" hidden>
+            <div class="progress-row"><span class="spinner"></span><span id="analyzeProgressText">Working…</span><b id="analyzeProgressPct"></b></div>
+            <div class="bar"><i id="analyzeProgressBar"></i></div>
+          </div>
+        </section>
+
+        <section class="card" id="resultsCard" hidden>
+          <div class="card-head">
+            <h2>3 · Candidate clips</h2>
+            <div class="row tight">
+              <button class="link-btn" id="selectAllBtn">Select all</button>
+              <span class="muted" id="selectedCount">0 selected</span>
+            </div>
+          </div>
+          <div class="transcript-note" id="transcriptNote" hidden></div>
+          <div class="candidate-list" id="candidateList"></div>
+        </section>
+
+        <section class="card" id="outputCard" hidden>
+          <div class="card-head">
+            <h2>4 · Rendered clips</h2>
+            <span class="muted" id="outputNote"></span>
+          </div>
+          <div class="render-grid" id="renderGrid"></div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card style-card" id="styleCard">
+          <div class="card-head"><h2>Edit &amp; style</h2></div>
+
+          <div class="field">
+            <label>Frame</label>
+            <div class="segmented" id="aspectGroup">
+              <button data-value="original">Original</button>
+              <button data-value="vertical" class="active">9:16 blur</button>
+              <button data-value="vertical-crop">9:16 fill</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Captions</label>
+            <div class="segmented" id="captionsGroup">
+              <button data-value="pop" class="active">Word pop</button>
+              <button data-value="box">Box</button>
+              <button data-value="minimal">Minimal</button>
+              <button data-value="none">None</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Caption accent</label>
+            <div class="swatches" id="colorRow">
+              <button data-color="#ffd500" style="--c:#ffd500" class="active" title="Yellow"></button>
+              <button data-color="#00e5ff" style="--c:#00e5ff" title="Cyan"></button>
+              <button data-color="#ff3b6b" style="--c:#ff3b6b" title="Pink"></button>
+              <button data-color="#7c5cff" style="--c:#7c5cff" title="Violet"></button>
+              <button data-color="#38ff9c" style="--c:#38ff9c" title="Mint"></button>
+              <button data-color="#ffffff" style="--c:#ffffff" title="White"></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Effects</label>
+            <div class="switch-row">
+              <label class="switch"><input type="checkbox" id="fxProgressBar" checked /><span></span>Progress bar</label>
+              <label class="switch"><input type="checkbox" id="fxColorPop" checked /><span></span>Colour pop</label>
+              <label class="switch"><input type="checkbox" id="fxFade" checked /><span></span>Fade in/out</label>
+              <label class="switch"><input type="checkbox" id="fxMotion" /><span></span>Slow zoom</label>
+              <label class="switch"><input type="checkbox" id="fxVignette" /><span></span>Vignette</label>
+              <label class="switch"><input type="checkbox" id="fxGrain" /><span></span>Film grain</label>
+              <label class="switch"><input type="checkbox" id="fxTitleCard" /><span></span>Title card</label>
+            </div>
+          </div>
+
+          <div class="field" id="modelNote">
+            <p class="hint" id="engineHint">Add a Groq API key in settings to analyze.</p>
+          </div>
+
+          <button class="btn primary wide" id="renderBtn" disabled>Render selected clips</button>
+          <div class="progress" id="renderProgress" hidden>
+            <div class="progress-row"><span class="spinner"></span><span id="renderProgressText">Rendering…</span><b id="renderProgressPct"></b></div>
+            <div class="bar"><i id="renderProgressBar"></i></div>
+          </div>
+          <p class="hint">Rendering runs locally with ffmpeg — 1080×1920 · H.264 · AAC · loudness-normalised.</p>
+        </section>
+      </aside>
+    </main>
+
+    <div class="toast" id="toast" hidden></div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
